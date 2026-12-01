@@ -1,0 +1,150 @@
+.migration-page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 16px;
+    font-family: Inter, system-ui, sans-serif;
+}
+
+.migration-page h1 {
+    color: #0d6e6e;
+    font-size: 1.8rem;
+    font-weight: 650;
+    margin-bottom: 18px;
+}
+
+.card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .04),
+    0 4px 16px rgba(0, 0, 0, .03);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1.1fr .9fr;
+    gap: 24px;
+}
+
+@media (max-width: 920px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.field-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.field-row > div {
+    flex: 1;
+}
+
+label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 500;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 5px;
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: .95rem;
+    background: #fff;
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: #0d6e6e;
+    box-shadow: 0 0 0 3px rgba(13, 110, 110, .12);
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button.primary {
+    background: #0d6e6e;
+    color: #fff;
+}
+
+button.primary:hover {
+    background: #0a5a5a;
+}
+
+button.secondary {
+    background: transparent;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+}
+
+textarea {
+    height: 240px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .82rem;
+    background: #f8fafc;
+    padding: 14px;
+    border-radius: 10px;
+}
+
+.chart-box {
+    height: 440px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fafcfd;
+    padding: 8px;
+}
+
+.chart {
+    width: 100%;
+    height: 100%;
+}
+
+.chart-empty {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+}
+
+.presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.preset-select {
+    width: auto;
+    min-width: 140px;
+}
+
+.kd-hint {
+    font-size: .85rem;
+    color: #64748b;
+}
+
+.note {
+    font-size: .8rem;
+    color: #64748b;
+    margin-top: 10px;
+}

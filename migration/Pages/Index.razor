@@ -1,0 +1,534 @@
+﻿@page "/"
+
+@using System.Globalization
+@using System.Text
+@using System.Text.Encodings.Web
+@using MudBlazor
+@using migration.Models
+@using Migration.Services
+@inject MigrationCalculator Calculator
+@inject IJSRuntime JS
+
+<PageTitle>Калькулятор миграции загрязнителя</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+
+    <MudText Typo="Typo.h4" Color="Color.Primary" GutterBottom="true">
+        Калькулятор миграции загрязнителя
+    </MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+        Модель Огаты–Бэнкса, неопределённость по методу Монте-Карло (15 000 итераций)
+    </MudText>
+
+    <MudGrid>
+
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.h6" Class="mb-3">Параметры</MudText>
+
+                <MudGrid Spacing="2">
+
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="string" Label="Радионуклид"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   Value="selectedNuclide" ValueChanged="OnNuclideChanged">
+                            @foreach (var (key, data) in KdPresets.Nuclides)
+                            {
+                                <MudSelectItem T="string" Value="@key">@data.Name (@key)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="string" Label="Порода"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   Value="selectedRock" ValueChanged="OnRockChanged">
+                            @foreach (var rock in KdPresets.Rocks)
+                            {
+                                <MudSelectItem T="string" Value="@rock">@rock</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    @if (!string.IsNullOrEmpty(kdHint))
+                    {
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@kdHint</MudText>
+                        </MudItem>
+                    }
+
+                    <MudItem xs="6">
+                        <MudNumericField T="double" Label="Расстояние, м" @bind-Value="input.DistanceM"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudNumericField T="double" Label="Концентрация C₀" @bind-Value="input.InitialConcentration"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                    <MudItem xs="6">
+                        <MudNumericField T="double" Label="Период полураспада, лет" @bind-Value="input.HalfLifeYears"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudNumericField T="double" Label="Kd, м³/кг" @bind-Value="input.Kd"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                    <MudItem xs="7">
+                        <MudNumericField T="double" Label="Коэфф. фильтрации, м/сут" @bind-Value="input.HydraulicConductivity"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="5">
+                        <MudNumericField T="double" Label="Погр., %" @bind-Value="input.HydraulicConductivityErrorPercent"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                    <MudItem xs="7">
+                        <MudNumericField T="double" Label="Градиент, м/м" @bind-Value="input.Gradient"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="5">
+                        <MudNumericField T="double" Label="Погр., %" @bind-Value="input.GradientErrorPercent"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                    <MudItem xs="7">
+                        <MudNumericField T="double" Label="Пористость" @bind-Value="input.Porosity"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="5">
+                        <MudNumericField T="double" Label="Погр., %" @bind-Value="input.PorosityErrorPercent"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                    <MudItem xs="7">
+                        <MudNumericField T="double" Label="Плотность, кг/м³" @bind-Value="input.BulkDensity"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="5">
+                        <MudNumericField T="double" Label="Погр., %" @bind-Value="input.BulkDensityErrorPercent"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                    <MudItem xs="7">
+                        <MudNumericField T="double" Label="Продольная дисперсия αL, м" @bind-Value="input.LongitudinalDispersion"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="5">
+                        <MudNumericField T="double" Label="Погр., %" @bind-Value="input.DispersionErrorPercent"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                    <MudItem xs="7">
+                        <MudSelect T="SourceType" Label="Тип источника" @bind-Value="input.SourceType"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense">
+                            <MudSelectItem T="SourceType" Value="SourceType.Continuous">Постоянный</MudSelectItem>
+                            <MudSelectItem T="SourceType" Value="SourceType.Pulse">Мгновенный импульс</MudSelectItem>
+                            <MudSelectItem T="SourceType" Value="SourceType.Finite">Конечной длительности</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="5">
+                        <MudNumericField T="double" Label="Длительность, сут" @bind-Value="input.SourceDurationDays"
+                                         Disabled="@(input.SourceType != SourceType.Finite)"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+
+                </MudGrid>
+
+                <MudStack Row="true" Spacing="2" Class="mt-4" Wrap="Wrap.Wrap">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="Calculate">
+                        Рассчитать
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Reset">
+                        Сбросить
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                               Disabled="@(result is null)" OnClick="ExportCsv">
+                        Экспорт CSV
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="7">
+            <MudStack Spacing="3">
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Filled">@errorMessage</MudAlert>
+                }
+
+                @if (result is null)
+                {
+                    <MudAlert Severity="Severity.Info">
+                        Задайте параметры и нажмите «Рассчитать».
+                    </MudAlert>
+                }
+                else
+                {
+                    <MudPaper Class="pa-4" Elevation="2">
+                        <MudText Typo="Typo.h6" Class="mb-2">Результаты</MudText>
+
+                        <MudSimpleTable Dense="true" Striped="true" Hover="true">
+                            <thead>
+                                <tr>
+                                    <th>Параметр</th>
+                                    <th>Значение</th>
+                                    <th>P5</th>
+                                    <th>P95</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Действительная скорость, м/сут</td>
+                                    <td>@Fmt(result.PoreWaterVelocity)</td>
+                                    <td>@Fmt(result.PoreWaterVelocityStats.P5)</td>
+                                    <td>@Fmt(result.PoreWaterVelocityStats.P95)</td>
+                                </tr>
+                                <tr>
+                                    <td>Фактор задержки R</td>
+                                    <td>@Fmt(result.RetardationFactor, 3)</td>
+                                    <td>@Fmt(result.RetardationFactorStats.P5, 3)</td>
+                                    <td>@Fmt(result.RetardationFactorStats.P95, 3)</td>
+                                </tr>
+                                <tr>
+                                    <td>Скорость миграции, м/сут</td>
+                                    <td>@Fmt(result.MigrationVelocity)</td>
+                                    <td>@Fmt(result.MigrationVelocityStats.P5)</td>
+                                    <td>@Fmt(result.MigrationVelocityStats.P95)</td>
+                                </tr>
+                                <tr>
+                                    <td>Время до @input.DistanceM м, сут</td>
+                                    <td>@Fmt(result.ArrivalTimeDays)</td>
+                                    <td>@Fmt(result.ArrivalTimeStats.P5)</td>
+                                    <td>@Fmt(result.ArrivalTimeStats.P95)</td>
+                                </tr>
+                                <tr>
+                                    <td>Коэф. дисперсии D, м²/сут</td>
+                                    <td>@Fmt(result.DispersionCoefficient)</td>
+                                    <td>@Fmt(result.DispersionStats.P5)</td>
+                                    <td>@Fmt(result.DispersionStats.P95)</td>
+                                </tr>
+                            </tbody>
+                        </MudSimpleTable>
+
+                        <MudStack Row="true" Spacing="2" Class="mt-3" Wrap="Wrap.Wrap">
+                            <MudChip T="string" Size="Size.Small">Время до точки: @Fmt(result.ArrivalTimeDays / 365.0, 3) лет</MudChip>
+                            <MudChip T="string" Size="Size.Small">Pe = @Fmt(result.PecletNumber, 3)</MudChip>
+                            <MudChip T="string" Size="Size.Small">λ = @Fmt(result.DecayConstant, 3) сут⁻¹</MudChip>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary">
+                                C(@input.DistanceM м) = @Fmt(result.ConcentrationAtDistance)
+                            </MudChip>
+                        </MudStack>
+                    </MudPaper>
+
+                    @if (profileNegligible)
+                    {
+                        <MudAlert Severity="Severity.Warning">
+                            Концентрация на всём профиле практически нулевая (менее 0,01 % от опорного значения).
+                            Причина: большой фактор задержки (R ≈ @Fmt(result.RetardationFactor, 3))
+                            и распад за время миграции. Уменьшите Kd или расстояние либо увеличьте период полураспада.
+                        </MudAlert>
+                    }
+
+                    <MudPaper Class="pa-4" Elevation="2">
+                        <MudText Typo="Typo.h6">Профиль концентрации C(x)</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Линия: расчёт; заливка: диапазон min–max. Шкала: @profileScaleNote
+                        </MudText>
+
+                        <svg viewBox="0 0 900 380" role="img" aria-label="Профиль концентрации с диапазоном min–max"
+                             style="width: 100%; height: 380px;">
+                            @for (var tick = 0; tick <= 4; tick++)
+                            {
+                                var value = ProfileMaximum * tick / 4.0;
+                                var y = ProfileY(value);
+                                <line x1="70" x2="880" y1="@SvgNumber(y)" y2="@SvgNumber(y)" stroke="#d5d9de" stroke-dasharray="3 4" />
+                                @SvgLabel($"{value:0.##}%", 60, y + 4, "end")
+                            }
+
+                            @for (var i = 0; i < profileLabels.Length; i++)
+                            {
+                                if (!string.IsNullOrEmpty(profileLabels[i]))
+                                {
+                                    var x = ProfileX(i);
+                                    <line x1="@SvgNumber(x)" x2="@SvgNumber(x)" y1="15" y2="325" stroke="#e5e7eb" stroke-dasharray="2 5" />
+                                    @SvgLabel(profileLabels[i] ?? string.Empty, x, 348)
+                                }
+                            }
+
+                            <polygon points="@ProfileRangePoints" fill="rgba(25, 118, 210, 0.18)" />
+                            <path d="@ProfilePath(profileValues)" fill="none" stroke="#1976d2" stroke-width="2.5" />
+                            <line x1="70" x2="880" y1="325" y2="325" stroke="#777" />
+                            <line x1="70" x2="70" y1="15" y2="325" stroke="#777" />
+                            @SvgLabel("Расстояние, м", 475, 374)
+                            @SvgLabel(profileOptions.YAxisTitle ?? string.Empty, 16, 170, transform: "rotate(-90 16 170)")
+                        </svg>
+                        <MudStack Row="true" Spacing="3" Class="mt-2" Justify="Justify.Center">
+                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                <span style="display:inline-block;width:20px;border-top:3px solid #1976d2;"></span>
+                                <MudText Typo="Typo.caption">Расчёт</MudText>
+                            </MudStack>
+                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                <span style="display:inline-block;width:20px;height:12px;background:rgba(25, 118, 210, 0.18);border:1px solid rgba(25, 118, 210, 0.35);"></span>
+                                <MudText Typo="Typo.caption">Диапазон min–max</MudText>
+                            </MudStack>
+                        </MudStack>
+                    </MudPaper>
+                }
+            </MudStack>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.h6" Class="mb-2">
+                    Концентрация во времени C(t) в контрольной точке
+                </MudText>
+
+                <MudGrid Spacing="2" Class="mb-2">
+                    <MudItem xs="12" sm="4" md="3">
+                        <MudNumericField T="double" Label="Конечное время, сут" @bind-Value="endTimeDays"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4" md="3">
+                        <MudNumericField T="double" Label="Расстояние до точки, м" @bind-Value="controlDistanceM"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="12" sm="4" md="3" Class="d-flex align-center">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CalculateTime">
+                            Рассчитать C(t)
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+
+                @if (timeProfile is null)
+                {
+                    <MudAlert Severity="Severity.Info">Нажмите «Рассчитать C(t)».</MudAlert>
+                }
+                else
+                {
+                    <MudChart T="double"
+                              ChartType="ChartType.Line"
+                              ChartSeries="@timeSeries"
+                              ChartLabels="@timeLabels"
+                              ChartOptions="@timeOptions"
+                              Width="100%"
+                              Height="380px" />
+
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Максимум C(t): @Fmt(timeProfile.Concentrations.Max())
+                    </MudText>
+                }
+            </MudPaper>
+        </MudItem>
+
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private MigrationInput input = new();
+    private MigrationResult? result;
+    private TimeProfile? timeProfile;
+
+    private string? selectedNuclide;
+    private string? selectedRock;
+    private string kdHint = "";
+    private string errorMessage = "";
+
+    private double endTimeDays = 1000;
+    private double controlDistanceM = 100;
+
+    private bool profileNegligible;
+    private string profileScaleNote = "";
+
+    private string[] profileLabels = Array.Empty<string>();
+    private double[] profileValues = Array.Empty<double>();
+    private double[] profileLower = Array.Empty<double>();
+    private double[] profileUpper = Array.Empty<double>();
+
+    private const double ProfilePlotLeft = 70;
+    private const double ProfilePlotTop = 15;
+    private const double ProfilePlotWidth = 810;
+    private const double ProfilePlotHeight = 310;
+    private double ProfileMaximum => Math.Max(profileUpper.DefaultIfEmpty(1).Max(), 1);
+    private string ProfileRangePoints =>
+        string.Join(" ", profileUpper.Select((value, index) => $"{SvgNumber(ProfileX(index))},{SvgNumber(ProfileY(value))}")) + " " +
+        string.Join(" ", profileLower.Select((value, index) => (value, index))
+            .Reverse()
+            .Select(point => $"{SvgNumber(ProfileX(point.index))},{SvgNumber(ProfileY(point.value))}"));
+
+    private List<ChartSeries<double>> timeSeries = new();
+    private string[] timeLabels = Array.Empty<string>();
+
+    private readonly LineChartOptions profileOptions = new()
+    {
+        XAxisTitle = "Расстояние, м",
+        YAxisTitle = "Концентрация, %",
+        YAxisTicks = 20,
+        YAxisFormat = "0",
+        LineStrokeWidth = 2
+    };
+
+    private readonly LineChartOptions timeOptions = new()
+    {
+        XAxisTitle = "Время, сут",
+        YAxisTitle = "Концентрация, %",
+        YAxisTicks = 20,
+        YAxisFormat = "0",
+        LineStrokeWidth = 2
+    };
+
+    private void OnNuclideChanged(string? value)
+    {
+        selectedNuclide = value;
+        ApplyPreset();
+    }
+
+    private void OnRockChanged(string? value)
+    {
+        selectedRock = value;
+        ApplyPreset();
+    }
+
+    private void ApplyPreset()
+    {
+        kdHint = "";
+
+        if (selectedNuclide is null || selectedRock is null)
+            return;
+
+        if (!KdPresets.Nuclides.TryGetValue(selectedNuclide, out var data) ||
+            !data.Rocks.TryGetValue(selectedRock, out var kd))
+            return;
+
+        input.Kd = kd;
+        input.HalfLifeYears = data.HalfLifeYears;
+
+        kdHint = $"Kd = {kd} м³/кг ({data.Name}, {selectedRock}). {data.Reference}";
+    }
+
+    private void Calculate()
+    {
+        try
+        {
+            result = Calculator.Calculate(input);
+            errorMessage = "";
+            BuildProfileChart();
+        }
+        catch (ArgumentException ex)
+        {
+            result = null;
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void CalculateTime()
+    {
+        try
+        {
+            timeProfile = Calculator.CalculateTimeProfile(input, controlDistanceM, endTimeDays);
+            errorMessage = "";
+            BuildTimeChart();
+        }
+        catch (ArgumentException ex)
+        {
+            timeProfile = null;
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void Reset()
+    {
+        input = new MigrationInput();
+        result = null;
+        timeProfile = null;
+        selectedNuclide = null;
+        selectedRock = null;
+        kdHint = "";
+        errorMessage = "";
+        profileNegligible = false;
+        timeSeries = new();
+        profileLabels = Array.Empty<string>();
+        profileValues = Array.Empty<double>();
+        profileLower = Array.Empty<double>();
+        profileUpper = Array.Empty<double>();
+    }
+
+    private void BuildProfileChart()
+    {
+        var data = Calculator.BuildProfileChart(input, result!);
+
+        profileOptions.YAxisTitle = data.YAxisTitle;
+        profileScaleNote = data.ScaleNote;
+        profileNegligible = data.Negligible;
+        profileLabels = data.Labels;
+        profileValues = data.Series[0];
+        profileLower = data.Series[1];
+        profileUpper = data.Series[2];
+    }
+
+    private double ProfileX(int index) =>
+        ProfilePlotLeft + (double)index / Math.Max(profileValues.Length - 1, 1) * ProfilePlotWidth;
+
+    private double ProfileY(double value) =>
+        ProfilePlotTop + ProfilePlotHeight * (1 - value / ProfileMaximum);
+
+    private string ProfilePath(double[] values) =>
+        string.Join(" ", values.Select((value, index) =>
+            $"{(index == 0 ? "M" : "L")}{SvgNumber(ProfileX(index))},{SvgNumber(ProfileY(value))}"));
+
+    private static string SvgNumber(double value) =>
+        value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static MarkupString SvgLabel(
+        string text,
+        double x,
+        double y,
+        string anchor = "middle",
+        string? transform = null)
+    {
+        var transformAttribute = transform is null ? "" : $" transform=\"{transform}\"";
+        return new MarkupString(
+            $"<text x=\"{SvgNumber(x)}\" y=\"{SvgNumber(y)}\" text-anchor=\"{anchor}\" font-size=\"13\" fill=\"#444\"{transformAttribute}>{HtmlEncoder.Default.Encode(text)}</text>");
+    }
+
+    private void BuildTimeChart()
+    {
+        var data = Calculator.BuildTimeChart(input, timeProfile!, controlDistanceM);
+
+        timeOptions.YAxisTitle = data.YAxisTitle;
+        timeLabels = data.Labels;
+        timeSeries = data.Names
+            .Select((name, i) => new ChartSeries<double> { Name = name, Data = data.Series[i] })
+            .ToList();
+    }
+
+    private static string Fmt(double value, int digits = 4) =>
+        double.IsFinite(value) ? value.ToString($"G{digits}") : "—";
+
+    private async Task ExportCsv()
+    {
+        if (result is null)
+            return;
+
+        var inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        sb.AppendLine("Расстояние_м,Концентрация,P5,P95");
+
+        for (int i = 0; i < result.Distances.Length; i++)
+        {
+            sb.AppendLine(string.Join(",",
+                result.Distances[i].ToString("0.000", inv),
+                result.Concentrations[i].ToString("E6", inv),
+                result.LowerBounds[i].ToString("E6", inv),
+                result.UpperBounds[i].ToString("E6", inv)));
+        }
+
+        var utf8 = new UTF8Encoding(true);
+        var bytes = utf8.GetPreamble().Concat(utf8.GetBytes(sb.ToString())).ToArray();
+
+        await JS.InvokeVoidAsync("downloadFile", "migration_C_x.csv", Convert.ToBase64String(bytes));
+    }
+}
